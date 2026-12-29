@@ -153,7 +153,12 @@ class AutotuneDetector:
         for position, row in streams["MSG"]:
             text = str(row.get("Message", "")).strip()
             limit, finished = _LIMIT.fullmatch(text), _FINISHED.fullmatch(text)
-            if not (limit or finished or text.startswith("Autotuning ")):
+            if text == "Autotuning not allowed in this mode!":
+                result.warnings.append(
+                    AutotuneWarning("FIRMWARE_REFUSAL", text, position, record=row)
+                )
+                continue
+            if not (limit or finished or text.startswith("Autotuning ") or text == "Autotuning"):
                 continue
             session = self._owner(result.sessions, position)
             if session is None:
@@ -166,10 +171,10 @@ class AutotuneDetector:
                     )
                 )
                 continue
-            if text.startswith("Autotuning "):
-                words = text[len("Autotuning ") :].split()
+            if text.startswith("Autotuning ") or text == "Autotuning":
+                words = text[len("Autotuning") :].split()
                 selected = tuple(a for a in AutotuneAxis if a.name.lower() in words)
-                if any(word not in ("roll", "pitch", "yaw") for word in words):
+                if not words or words != [a.name.lower() for a in selected]:
                     result.warnings.append(
                         AutotuneWarning(
                             "INVALID_SELECTION", text, position, session.number

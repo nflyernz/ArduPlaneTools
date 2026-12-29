@@ -62,7 +62,7 @@ def format_autotune_report(result, log_path=None):
                 else "  End: Evidence unavailable",
                 f"  Configured at session start: {_axes(session.configured_axes)}",
                 f"  Selected: {_axes(session.selected_axes)}",
-                f"  Tuning activity observed: {_axes(session.active_axes)}",
+                f"  Tuner telemetry observed: {_axes(session.active_axes)}",
                 "  Configuration: "
                 + ", ".join(
                     f"{name}={value if value is not None else 'unavailable'}"
@@ -82,7 +82,7 @@ def format_autotune_report(result, log_path=None):
             lines.extend(
                 [
                     "",
-                    f"  {axis.name.title()}: Tuning activity {'observed' if evidence.active else 'not observed'} ({evidence.atrp_count} ATRP records)",
+                    f"  {axis.name.title()}: Tuner telemetry {'observed' if evidence.active else 'not observed'} ({evidence.atrp_count} ATRP records)",
                 ]
             )
             if evidence.active:
