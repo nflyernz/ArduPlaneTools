@@ -99,7 +99,8 @@ class AutotuneDetector:
     """Detect authoritative sessions first, then attach evidence and context."""
 
     def detect(self, flight_log):
-        version = flight_log.firmware_version()
+        display = flight_log.metadata.get('autotune_firmware_display')
+        version = {"version": display} if display else flight_log.firmware_version()
         result = AutotuneAnalysisResult(
             firmware=version["version"] if version else None
         )

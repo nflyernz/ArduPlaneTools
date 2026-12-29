@@ -4,8 +4,8 @@ from pathlib import Path
 
 from analyses.autotune import format_autotune_report
 from core.autotune_detector import AutotuneDetector
+from core.autotune_identity import AutotuneFlightReader as FlightReader
 from core.config import Config
-from core.log_reader import FlightReader
 
 
 def analyse_autotune_log(log_path: Path) -> str:
