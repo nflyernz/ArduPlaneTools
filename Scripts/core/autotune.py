@@ -14,6 +14,7 @@ class AutotuneTerminationReason(Enum):
     STOPPED = "STOPPED"
     RESTARTED = "RESTARTED"
     LOG_END = "LOG_END"
+    TIME_UNCERTAIN = "TIME_UNCERTAIN"
 
 
 class AutotuneExitOutcome(Enum):
