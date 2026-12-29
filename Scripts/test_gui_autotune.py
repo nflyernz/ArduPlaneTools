@@ -1,17 +1,17 @@
 """Focused tests for threaded GUI AUTOTUNE integration."""
 
 import os
-from pathlib import Path
 import threading
 import time
 
+import pandas as pd
 import pytest
-
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 import gui.autotune_adapter as adapter_module
+from core.autotune_identity import AutotuneFlightReader
 from core.log_reader import UnsupportedFirmwareError
 from gui import ANALYSIS_TABS, MainWindow
 
@@ -93,6 +93,29 @@ def test_adapter_reuses_existing_autotune_pipeline(monkeypatch, tmp_path):
         ("detect", flight_log),
         ("format", result, selected),
     ]
+
+
+def test_gui_rejects_real_reader_identity_conflict_with_diagnostics(
+    monkeypatch, qt_app, make_window, tmp_path,
+):
+    def decoded(_self):
+        return {'VER': pd.DataFrame([
+            {'Maj': 4, 'Min': 7, 'Pat': 0, 'FWS': 'ArduPlane V4.7.0',
+             'BU': 3, 'TimeUS': 10, '_SourceOrder': 1},
+            {'Maj': 4, 'Min': 7, 'Pat': 0, 'FWS': 'ArduPlane V4.7.0',
+             'BU': 2, 'TimeUS': 20, '_SourceOrder': 9},
+        ])}, None, {}
+
+    monkeypatch.setattr(AutotuneFlightReader, '_read_messages', decoded)
+    window = make_window(adapter_module.analyse_autotune_log)
+    _select_existing_bin(window, tmp_path)
+    window.autotune_analyse_button.click()
+    _wait_until(qt_app, lambda: window._autotune_thread is None)
+    report = window.report_for('AUTOTUNE').toPlainText()
+    assert 'Unsupported firmware.' in report
+    assert 'BU versus textual vehicle' in report
+    assert "'_SourceOrder': 9" in report
+    assert 'AUTOTUNE Review' not in report
 
 
 def test_autotune_button_requires_existing_bin(make_window, tmp_path):

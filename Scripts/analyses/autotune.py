@@ -6,8 +6,9 @@ from core.autotune import (
     AutotuneTerminationReason,
 )
 from core.autotune_detector import AutotuneDetector
+from core.autotune_identity import AutotuneFlightReader as FlightReader
 from core.config import Config
-from core.log_reader import FlightReader, UnsupportedFirmwareError
+from core.log_reader import UnsupportedFirmwareError
 
 from .log_selector import select_log_input
 
