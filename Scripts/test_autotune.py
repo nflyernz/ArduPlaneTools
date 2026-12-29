@@ -1066,6 +1066,7 @@ def test_bin_without_fmtu_keeps_raw_microseconds_and_session_ownership(tmp_path)
 
 
 def test_gui_adapter_uses_same_report_as_cli(monkeypatch):
+    pytest.importorskip('PySide6')
     from gui import autotune_adapter
     flight = _log(msg(100, 'Autotuning not allowed in this mode!'))
     monkeypatch.setattr(autotune_adapter.FlightReader, 'read', lambda self: flight)
