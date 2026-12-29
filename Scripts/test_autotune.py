@@ -996,3 +996,78 @@ def test_report_labels_missing_firmware_evidence():
 
     assert f"Log: {Path('Logs/no-ver.bin')}" in report
     assert "Firmware: Evidence unavailable" in report
+
+
+@pytest.mark.parametrize('time', [50, 150, 250])
+def test_firmware_refusal_preserves_evidence_without_affecting_session(time):
+    result = detect(msg(100, 'Started autotune'), msg(time, 'Autotuning not allowed in this mode!'), msg(200, 'Stopped autotune'))
+    warning = next(w for w in result.warnings if w.code == 'FIRMWARE_REFUSAL')
+    assert warning.position.time_us == time
+    assert warning.position.source_order == 1
+    assert warning.record['Message'] == 'Autotuning not allowed in this mode!'
+    session = result.sessions[0]
+    assert session.selected_axes is None
+    assert not session.active_axes
+    assert all(not a.completion_events and not a.persistence.save_requests for a in session.axes.values())
+    assert 'ORPHAN_MESSAGE' not in _codes(result)
+    assert 'INVALID_SELECTION' not in _codes(result)
+
+
+def test_refusal_only_is_not_selection_or_activity():
+    result = detect(msg(100, 'Autotuning not allowed in this mode!'))
+    assert not result.sessions
+    assert _codes(result) == ['FIRMWARE_REFUSAL']
+
+
+@pytest.mark.parametrize('payload', ['', 'roll roll', 'pitch roll', 'ROLL', 'roll garbage'])
+def test_invalid_axis_selection_cannot_assign_axes(payload):
+    session_result = detect(msg(100, 'Started autotune'), msg(110, 'Autotuning ' + payload), msg(200, 'Stopped autotune'))
+    assert session_result.sessions[0].selected_axes is None
+    assert 'INVALID_SELECTION' in _codes(session_result)
+
+
+@pytest.mark.parametrize('payload', ['roll', 'pitch', 'yaw', 'roll pitch', 'roll yaw', 'pitch yaw', 'roll pitch yaw'])
+def test_firmware_ordered_selection_grammar(payload):
+    session = only(msg(100, 'Started autotune'), msg(110, 'Autotuning ' + payload), msg(200, 'Stopped autotune'))
+    assert [a.name.lower() for a in session.selected_axes] == payload.split()
+
+
+@pytest.mark.parametrize('state,action', [(0, 0), (1, 0), (None, None)])
+@pytest.mark.parametrize('final_p', [0.2, 0.3])
+def test_telemetry_wording_retains_idle_demand_missing_fields_and_gains(state, action, final_p):
+    result = detect(msg(100, 'Started autotune'), atrp(110, state=state, action=action), atrp(120, state=state, action=action, p=final_p), msg(200, 'Stopped autotune'))
+    evidence = result.sessions[0].axes[Axis.ROLL]
+    assert evidence.active and evidence.atrp_count == 2
+    assert evidence.final_observed_runtime_gains.p == final_p
+    report = presentation.format_autotune_report(result, Path('synthetic.bin'))
+    assert 'Tuner telemetry observed' in report
+    assert 'Tuning activity' not in report
+    assert not evidence.completion_events
+
+
+def test_bin_without_fmtu_keeps_raw_microseconds_and_session_ownership(tmp_path):
+    import struct
+
+    def fmt(kind, name, form, columns):
+        size = {'Q': 8, 'B': 1, 'Z': 64}
+        return b'\xa3\x95\x80' + struct.pack('<BB4s16s64s', kind, 3 + sum(size[c] for c in form), name.encode(), form.encode(), columns.encode())
+
+    def message(time, text):
+        return b'\xa3\x95\x81' + struct.pack('<Q64s', time, text.encode())
+
+    path = tmp_path / 'no-fmtu.bin'
+    path.write_bytes(fmt(129, 'MSG', 'QZ', 'TimeUS,Message') + fmt(130, 'ATRP', 'QBBB', 'TimeUS,Axis,State,Action') + message(1_000_000, 'Started autotune') + b'\xa3\x95\x82' + struct.pack('<QBBB', 1_500_000, 0, 0, 0) + message(2_000_000, 'Stopped autotune'))
+    messages, history, metadata = FlightReader(path, Config('Config/autotune.yaml'))._read_messages()
+    assert messages['ATRP'].iloc[0]['TimeUS'] == 1_500_000
+    result = AutotuneDetector().detect(FlightLog(messages=messages, parameter_history=history, metadata=metadata))
+    assert result.sessions[0].start.time_us == 1_000_000
+    assert result.sessions[0].end.time_us == 2_000_000
+    assert result.sessions[0].axes[Axis.ROLL].atrp_count == 1
+
+
+def test_gui_adapter_uses_same_report_as_cli(monkeypatch):
+    from gui import autotune_adapter
+    flight = _log(msg(100, 'Autotuning not allowed in this mode!'))
+    monkeypatch.setattr(autotune_adapter.FlightReader, 'read', lambda self: flight)
+    path = Path('synthetic.bin')
+    assert autotune_adapter.analyse_autotune_log(path) == presentation.format_autotune_report(AutotuneDetector().detect(flight), path)
