@@ -1860,3 +1860,9 @@ BDD/test hardening remains a separate subsequent pass.
 
 
 AUTOTUNE evidence presentation: ATRP presence means tuner telemetry observed, not accepted learning or pilot excitation. IDLE telemetry is retained, including changing runtime gains. State, Action, demand periods, completion milestones and parameter-save evidence remain separate. The exact firmware message `Autotuning not allowed in this mode!` is firmware refusal evidence; it cannot start a session or select axes. Firmware axis selection lists nonempty roll, pitch, yaw subsets in that order. Completion is not proof of persistence or controller quality.
+
+M5 timestamp policy: see `Autotune_timestamp_integrity.md`. Source-order
+regressions are assessed before sorting. TIME_UNCERTAIN ends an observed
+session at an unresolved temporal boundary without an elapsed duration or
+cross-boundary persistence inference. Cross-stream timestamp inversions alone
+are not proof of clock reset. Original evidence remains available.

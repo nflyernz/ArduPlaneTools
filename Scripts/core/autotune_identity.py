@@ -2,8 +2,14 @@
 
 import math
 import re
+from itertools import pairwise
 
+import pandas as pd
+from pymavlink import mavutil
+
+from .autotune_timing import assess, integer
 from .log_reader import FlightReader, UnsupportedFirmwareError
+from .params import ParameterHistory
 
 # Plane-4.7.0 version.h supplies the release name; prereleases use e.g.
 # V4.7.0-beta7, and AP_FWVersionDefine.h may append a parenthesized hash.
@@ -89,6 +95,47 @@ def validate_autotune_identity(flight):
 
 class AutotuneFlightReader(FlightReader):
     """Keep other analyses' firmware admission unchanged."""
+
+    def _build_flights(self, flight):
+        boundaries, _, insufficient = assess(flight)
+        if not boundaries and not insufficient:
+            super()._build_flights(flight)
+
+    def _build_segments(self, flight):
+        boundaries, _, insufficient = assess(flight)
+        if not boundaries and not insufficient:
+            super()._build_segments(flight)
+
+    def _read_messages(self):
+        # AUTOTUNE must retain regressing raw PARM evidence instead of failing
+        # in shared ParameterHistory before the timing assessor can see it.
+        wanted = set(self.config.get('messages')) | {'MISE', 'PARM', 'POS', 'STAT', 'TECS'}
+        rows = {name: [] for name in wanted}
+        connection = mavutil.mavlink_connection(str(self.filename))
+        source_order, last_time = -1, None
+        try:
+            while (message := connection.recv_match()) is not None:
+                name = message.get_type()
+                if name == 'BAD_DATA':
+                    continue
+                source_order += 1
+                row = message.to_dict()
+                time = integer(row.get('TimeUS'))
+                if time is not None:
+                    last_time = time
+                if name in wanted:
+                    rows[name].append({**row, '_SourceOrder': source_order})
+        finally:
+            if hasattr(connection, 'close'):
+                connection.close()
+        times = [integer(r.get('TimeUS')) for r in rows['PARM']]
+        known_times = [t for t in times if t is not None]
+        history = (ParameterHistory() if any(t is None for t in times)
+                   or any(b < a for a, b in pairwise(known_times))
+                   else ParameterHistory.from_records(rows['PARM']))
+        return ({name: pd.DataFrame(records) for name, records in rows.items()}, history,
+                {'last_decoded_source_order': source_order if source_order >= 0 else None,
+                 'last_decoded_time_us': last_time})
 
     def _validate_firmware(self, flight):
         validate_autotune_identity(flight)

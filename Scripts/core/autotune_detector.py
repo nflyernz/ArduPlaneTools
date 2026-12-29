@@ -7,6 +7,7 @@ configuration evidence only; raw PARM supplies separate save-processing evidence
 import math
 import re
 from bisect import bisect_left, bisect_right
+from numbers import Integral
 
 from .autotune import (
     ActionTransition,
@@ -28,6 +29,7 @@ from .autotune import (
     SaveTrigger,
     SaveTriggerType,
 )
+from .autotune_timing import analyse_with_integrity
 
 # Plane-4.7.0 AP_AutoTune::save_gains and controller parameter registrations.
 # SMAX is controlled at start, but is NOT a milestone/exit save_gains parameter.
@@ -69,6 +71,8 @@ def _number(value):
 
 
 def _integer(value):
+    if isinstance(value, Integral):
+        return int(value)
     value = _number(value)
     return int(value) if value is not None and value.is_integer() else None
 
@@ -99,10 +103,14 @@ class AutotuneDetector:
     """Detect authoritative sessions first, then attach evidence and context."""
 
     def detect(self, flight_log):
+        return analyse_with_integrity(self, flight_log)
+
+    def _detect_chronological(self, flight_log, timing_warnings=()):
         display = flight_log.metadata.get('autotune_firmware_display')
         version = {"version": display} if display else flight_log.firmware_version()
         result = AutotuneAnalysisResult(
-            firmware=version["version"] if version else None
+            firmware=version["version"] if version else None,
+            warnings=list(timing_warnings),
         )
         streams = {}
         for name in ("MSG", "ATRP", "PARM", "MODE", "MAVC", "MISE"):
@@ -113,7 +121,7 @@ class AutotuneDetector:
                 if position is None:
                     result.warnings.append(
                         AutotuneWarning(
-                            "INVALID_TIME", f"{name}: record has no usable TimeUS"
+                            "INVALID_TIME", f"{name}: record has no usable TimeUS", record=row
                         )
                     )
                     continue
@@ -217,6 +225,8 @@ class AutotuneDetector:
                 self._exit(session, evidence, result)
         self._correlate(streams, samples, result)
         for previous, current in zip(result.sessions, result.sessions[1:]):
+            if any(w.code == 'CROSS_STREAM_TIME_INVERSION' for w in result.warnings):
+                continue
             for axis in AutotuneAxis:
                 last = previous.axes[axis].final_observed_runtime_gains
                 first = current.axes[axis].entry_runtime_gains
@@ -268,7 +278,11 @@ class AutotuneDetector:
                         )
                     )
         if opened:
-            opened.termination_reason = AutotuneTerminationReason.LOG_END
+            opened.termination_reason = (
+                AutotuneTerminationReason.TIME_UNCERTAIN
+                if flight_log.metadata.get('autotune_uncertain_end')
+                else AutotuneTerminationReason.LOG_END
+            )
             time = _integer(flight_log.metadata.get("last_decoded_time_us"))
             order = _integer(flight_log.metadata.get("last_decoded_source_order"))
             if time is not None and order is not None and time >= opened.start.time_us:
@@ -295,6 +309,13 @@ class AutotuneDetector:
     @staticmethod
     def _owner(sessions, position):
         for session in sessions:
+            if position.source_order is not None:
+                if session.start.source_order is not None and position.source_order <= session.start.source_order:
+                    continue
+                if (session.end and session.end.source_order is not None
+                    and position.source_order >= session.end.source_order
+                    and not (session.termination_reason is AutotuneTerminationReason.LOG_END and position == session.end)):
+                    continue
             if position.time_us == session.start.time_us and (
                 position.source_order is None or session.start.source_order is None
             ):
@@ -427,7 +448,7 @@ class AutotuneDetector:
                         "AXIS_CONFIGURATION_MISMATCH",
                     )
                 )
-                or w.code in ("INVALID_TIME", "SOURCE_ORDER_UNAVAILABLE")
+                or w.code in ("INVALID_TIME", "SOURCE_ORDER_UNAVAILABLE", "CROSS_STREAM_TIME_INVERSION")
                 for w in result.warnings
             )
         ):
@@ -514,6 +535,17 @@ class AutotuneDetector:
         Missing source order, unmatched values, and filters without ATRP values
         cannot yield positive attribution. Each raw record gets at most one owner.
         """
+        def interval_valid(*positions):
+            orders = [p.source_order for p in positions]
+            if any(order is None for order in orders):
+                return False
+            return not any(
+                w.code == 'CROSS_STREAM_TIME_INVERSION'
+                and min(orders) <= w.record['previous']['_SourceOrder']
+                and w.position.source_order <= max(orders)
+                for w in result.warnings
+            )
+
         parm_keys = [p.key for p, _ in streams["PARM"]]
         barriers = [p.key for name in ("MAVC", "MISE") for p, _ in streams[name]]
         for p, row in streams["MSG"]:
@@ -574,6 +606,7 @@ class AutotuneDetector:
                         if (
                             name not in SAVE_PARAMETERS[axis]
                             or p.source_order is None
+                            or p.source_order <= position.source_order
                             or p.key in claimed
                         ):
                             continue
@@ -583,7 +616,10 @@ class AutotuneDetector:
                             (
                                 g
                                 for g in gains
-                                if attribute and _agree(value, getattr(g, attribute))
+                                if attribute and g.position.source_order is not None
+                                and (g.position.key <= position.key) == (g.position.source_order <= position.source_order)
+                                and interval_valid(g.position, position, p)
+                                and _agree(value, getattr(g, attribute))
                             ),
                             None,
                         )
