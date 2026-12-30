@@ -22,7 +22,10 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["MAVProxy", "PySide6.QtVirtualKeyboard", "lxml.isoschematron"],
+    excludes=[
+        "MAVProxy", "PySide6.QtVirtualKeyboard", "lxml.isoschematron",
+        "PySide6.QtPdf", "PySide6.QtPdfWidgets",
+    ],
     noarchive=False,
     optimize=0,
 )
@@ -32,10 +35,40 @@ analysis = Analysis(
 # lxml.objectify for normal GUI and BIN decoding paths.
 def _unused_resource(entry):
     destination = entry[0].replace("\\", "/").lower()
-    return (
-        "virtualkeyboard" in destination
-        or destination.startswith("lxml/isoschematron/")
-    )
+    for prefix in ("contents/frameworks/", "contents/resources/", "_internal/"):
+        if destination.startswith(prefix):
+            destination = destination[len(prefix):]
+            break
+    if destination.startswith("lxml/isoschematron/"):
+        return True
+    if destination.startswith("pyside6/qt/plugins/virtualkeyboard/"):
+        return True
+    if destination.startswith("pyside6/plugins/virtualkeyboard/"):
+        return True
+    if destination.startswith("pyside6/qt/lib/qtvirtualkeyboard.framework/"):
+        return True
+    if destination == "pyside6/qt6virtualkeyboard.dll":
+        return True
+    if destination in (
+        "pyside6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll",
+        "pyside6/qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.dylib",
+    ):
+        return True
+    if destination.startswith("pyside6/qt/lib/qtpdf.framework/"):
+        return True
+    if destination.startswith("pyside6/") and destination.count("/") == 1:
+        module = destination.split("/", 1)[1].split(".", 1)[0]
+        if module in (
+            "qtpdf", "qtpdfwidgets",
+        ) and destination.endswith((".so", ".pyd")):
+            return True
+    if destination in (
+        "pyside6/qt6pdf.dll",
+        "pyside6/plugins/imageformats/qpdf.dll",
+        "pyside6/qt/plugins/imageformats/libqpdf.dylib",
+    ):
+        return True
+    return False
 
 
 analysis.binaries = [entry for entry in analysis.binaries if not _unused_resource(entry)]

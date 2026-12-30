@@ -18,6 +18,15 @@ canonical text in the repository `LICENSE` file. This declaration covers
 APT-controlled code only. Each release still requires separate third-party
 licence notices, corresponding-source materials and frozen-package review.
 
+The PyInstaller specs exclude the unused Qt PDF image plugin (`qpdf`), Qt PDF
+wrappers and Qt PDF/PDFium library. Phase 5B frozen inventories showed that the
+plugin was the only Qt PDF library consumer on macOS ARM64 and Windows x64.
+APT's graph images use PNG and its help uses Widgets Markdown; neither uses Qt
+PDF. Exact path filters retain platform plugins, image decoders, Widgets and
+unrelated PDF data. These are intended exclusions; new native builds, frozen
+inventories and GUI checks must confirm actual absence and functionality. The
+compliance publication gate remains blocked.
+
 `CFBundleVersion` is `MAJOR.MINOR.(PATCH × 100 + beta iteration)`. The parser
 limits the minor, patch and beta components to two digits, keeping the final
 build component numeric and within four digits. Changing the beta iteration
