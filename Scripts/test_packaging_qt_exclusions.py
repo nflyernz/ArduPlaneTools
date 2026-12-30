@@ -55,3 +55,18 @@ def test_excluded_paths(spec, path):
 def test_retained_paths(spec, path):
     _, unused = _policy(spec)
     assert not unused((path, "source", "BINARY"))
+
+
+@pytest.mark.parametrize("name", (
+    "QtPdf", "QtQuick", "QtQml", "QtQmlMeta", "QtQmlModels",
+    "QtQmlWorkerScript", "QtVirtualKeyboard", "QtVirtualKeyboardQml",
+))
+def test_macos_removed_framework_aliases(name):
+    _, unused = _policy(SPECS[0])
+    assert unused((name, f"PySide6/Qt/lib/{name}.framework/Versions/A/{name}", "SYMLINK"))
+    assert not unused((name, f"unrelated/{name}.framework/Versions/A/{name}", "SYMLINK"))
+
+
+def test_macos_retained_framework_alias():
+    _, unused = _policy(SPECS[0])
+    assert not unused(("QtGui", "PySide6/Qt/lib/QtGui.framework/Versions/A/QtGui", "SYMLINK"))

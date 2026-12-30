@@ -42,6 +42,13 @@ analysis = Analysis(
 # lxml.objectify for normal GUI and BIN decoding paths.
 def _unused_resource(entry):
     destination = entry[0].replace("\\", "/").lower()
+    if entry[2] == "SYMLINK" and destination in (
+        "qtpdf", "qtquick", "qtqml", "qtqmlmeta", "qtqmlmodels",
+        "qtqmlworkerscript", "qtvirtualkeyboard", "qtvirtualkeyboardqml",
+    ):
+        return entry[1].replace("\\", "/").lower().startswith(
+            f"pyside6/qt/lib/{destination}.framework/"
+        )
     for prefix in ("contents/frameworks/", "contents/resources/", "_internal/"):
         if destination.startswith(prefix):
             destination = destination[len(prefix):]
@@ -53,6 +60,8 @@ def _unused_resource(entry):
     if destination.startswith("pyside6/plugins/virtualkeyboard/"):
         return True
     if destination.startswith("pyside6/qt/lib/qtvirtualkeyboard.framework/"):
+        return True
+    if destination.startswith("pyside6/qt/lib/qtvirtualkeyboardqml.framework/"):
         return True
     if destination == "pyside6/qt6virtualkeyboard.dll":
         return True
