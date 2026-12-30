@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "blocker_status": {
+    "resolved": false,
+    "open": [
+    "No release-matched frozen component inventories for the trimmed packages",
+    "Qt/PySide6 module source and PDFium third-party source/notices not matched",
+    "lxml embedded libiconv provenance and static relink route unresolved",
+    "CPython/OpenSSL and native codec/runtime source versions require artifact matching",
+    "Exact corresponding-source archives and modification/build materials not assembled"
+    ]
+  }
+}
