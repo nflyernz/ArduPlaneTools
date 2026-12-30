@@ -27,10 +27,24 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["MAVProxy"],
+    excludes=["MAVProxy", "PySide6.QtVirtualKeyboard", "lxml.isoschematron"],
     noarchive=False,
     optimize=0,
 )
+
+# Qt's hook can collect input plugins without a Python import. Neither the
+# virtual keyboard nor Schematron is used by APT; retain other Qt plugins and
+# lxml.objectify for normal GUI and BIN decoding paths.
+def _unused_resource(entry):
+    destination = entry[0].replace("\\", "/").lower()
+    return (
+        "virtualkeyboard" in destination
+        or destination.startswith("lxml/isoschematron/")
+    )
+
+
+analysis.binaries = [entry for entry in analysis.binaries if not _unused_resource(entry)]
+analysis.datas = [entry for entry in analysis.datas if not _unused_resource(entry)]
 
 python_archive = PYZ(analysis.pure)
 
