@@ -7,16 +7,16 @@ leading `v`; application metadata retains the version without that prefix.
 macOS requires numeric bundle versions, so the workflow maps the version as
 follows:
 
-APT source and future APT distributions use `GPL-3.0-or-later` under the
-canonical text in the repository `LICENSE` file. This declaration covers
-APT-controlled code only. Each release still requires separate third-party
-licence notices, corresponding-source materials and frozen-package review.
-
 | Release value | macOS metadata | `1.1.0-beta.1` |
 | --- | --- | --- |
 | Full preview version | `APTBuildVersion` | `1.1.0-beta.1` |
 | Base application version | `CFBundleShortVersionString` | `1.1.0` |
 | Deterministic build version | `CFBundleVersion` | `1.1.1` |
+
+APT source and future APT distributions use `GPL-3.0-or-later` under the
+canonical text in the repository `LICENSE` file. This declaration covers
+APT-controlled code only. Each release still requires separate third-party
+licence notices, corresponding-source materials and frozen-package review.
 
 `CFBundleVersion` is `MAJOR.MINOR.(PATCH × 100 + beta iteration)`. The parser
 limits the minor, patch and beta components to two digits, keeping the final
