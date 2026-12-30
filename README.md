@@ -10,6 +10,18 @@ APT focuses on ArduPlane 4.7.x evidence. It provides a native PySide6 desktop
 interface and a terminal interface. Reports preserve missing or ambiguous
 evidence instead of filling gaps with assumptions.
 
+## Licence
+
+APT source and future APT distributions are licensed under the GNU General
+Public License, version 3 or any later version, as stated in [`LICENSE`](LICENSE).
+Copyright remains with Donald Smith. Earlier APT releases were distributed under
+the MIT terms preserved in [`LICENSE-MIT-HISTORICAL.txt`](LICENSE-MIT-HISTORICAL.txt);
+those permissions and notices continue to apply to those releases.
+
+This project-level licence does not replace or determine the licences of
+third-party dependencies or bundled components. Distribution notices,
+corresponding source and frozen-package compliance are maintained separately.
+
 ## Features
 
 ### Battery & packs
