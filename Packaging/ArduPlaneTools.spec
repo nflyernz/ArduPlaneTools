@@ -27,7 +27,7 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=["MAVProxy"],
     noarchive=False,
     optimize=0,
 )

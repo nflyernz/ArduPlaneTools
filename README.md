@@ -99,7 +99,7 @@ for the published checksums, platform limitations and supported firmware scope.
 `requirements.txt` plus PySide6 6.12.0. The pinned runtime packages are:
 
 ```text
-contourpy 1.3.3          MAVProxy 1.8.74       pyserial 3.5
+contourpy 1.3.3                               pyserial 3.5
 cycler 0.12.1           numpy 2.5.0            python-dateutil 2.9.0.post0
 fastcrc 0.3.6           packaging 26.2         PyYAML 6.0.3
 fonttools 4.63.0        pandas 3.0.3           six 1.17.0
