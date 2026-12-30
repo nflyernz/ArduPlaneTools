@@ -30,6 +30,8 @@ analysis = Analysis(
     excludes=[
         "MAVProxy", "PySide6.QtVirtualKeyboard", "lxml.isoschematron",
         "PySide6.QtPdf", "PySide6.QtPdfWidgets",
+        "PySide6.QtQml", "PySide6.QtQmlModels", "PySide6.QtQmlWorkerScript",
+        "PySide6.QtQuick",
     ],
     noarchive=False,
     optimize=0,
@@ -61,10 +63,13 @@ def _unused_resource(entry):
         return True
     if destination.startswith("pyside6/qt/lib/qtpdf.framework/"):
         return True
+    if destination.startswith(("pyside6/qt/qml/", "pyside6/qt/plugins/qmltooling/")):
+        return True
     if destination.startswith("pyside6/") and destination.count("/") == 1:
         module = destination.split("/", 1)[1].split(".", 1)[0]
         if module in (
-            "qtpdf", "qtpdfwidgets",
+            "qtpdf", "qtpdfwidgets", "qtqml", "qtqmlmodels",
+            "qtqmlworkerscript", "qtquick",
         ) and destination.endswith((".so", ".pyd")):
             return True
     if destination in (
@@ -73,7 +78,15 @@ def _unused_resource(entry):
         "pyside6/qt/plugins/imageformats/libqpdf.dylib",
     ):
         return True
-    return False
+    if destination.startswith("pyside6/qt/lib/"):
+        return any(destination.startswith(f"pyside6/qt/lib/{name}.framework/") for name in (
+            "qtquick", "qtqml", "qtqmlmeta", "qtqmlmodels", "qtqmlworkerscript",
+        ))
+    return destination in (
+        "pyside6/qt6quick.dll", "pyside6/qt6qml.dll",
+        "pyside6/qt6qmlmeta.dll", "pyside6/qt6qmlmodels.dll",
+        "pyside6/qt6qmlworkerscript.dll",
+    )
 
 
 analysis.binaries = [entry for entry in analysis.binaries if not _unused_resource(entry)]

@@ -22,10 +22,13 @@ The PyInstaller specs exclude the unused Qt PDF image plugin (`qpdf`), Qt PDF
 wrappers and Qt PDF/PDFium library. Phase 5B frozen inventories showed that the
 plugin was the only Qt PDF library consumer on macOS ARM64 and Windows x64.
 APT's graph images use PNG and its help uses Widgets Markdown; neither uses Qt
-PDF. Exact path filters retain platform plugins, image decoders, Widgets and
-unrelated PDF data. These are intended exclusions; new native builds, frozen
-inventories and GUI checks must confirm actual absence and functionality. The
-compliance publication gate remains blocked.
+PDF. The specs also exclude the orphaned Quick/QML wrappers and native
+QtQuick, QtQml, QtQmlMeta, QtQmlModels and QtQmlWorkerScript closure. Phase 5B
+native dependency graphs showed no incoming dependency from retained Qt
+components. Exact path filters retain platform plugins, image decoders,
+Widgets and unrelated PDF data. These are intended exclusions; new native
+builds, frozen inventories and GUI checks must confirm actual absence and
+functionality. The compliance publication gate remains blocked.
 
 `CFBundleVersion` is `MAJOR.MINOR.(PATCH × 100 + beta iteration)`. The parser
 limits the minor, patch and beta components to two digits, keeping the final
