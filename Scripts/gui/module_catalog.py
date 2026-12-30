@@ -9,7 +9,7 @@ MODULE_DESCRIPTIONS = {
     "Pack Performance": "Compare battery-pack performance across logs.",
     "TAKEOFF": "Review launch triggers and takeoff performance.",
     "Landing": "Review approach, preflare, flare and landing evidence.",
-    "AUTOTUNE": "Examine tuning sessions and saved gains.",
+    "AUTOTUNE": "Reviewing tuning sessions, observed gain changes and parameter-save evidence.",
     "Stall": (
         "Review FBWA slow-flight and probable attitude-departure evidence."
     ),

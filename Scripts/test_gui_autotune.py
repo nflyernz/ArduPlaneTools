@@ -3,6 +3,7 @@
 import os
 import threading
 import time
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -14,6 +15,7 @@ import gui.autotune_adapter as adapter_module
 from core.autotune_identity import AutotuneFlightReader
 from core.log_reader import UnsupportedFirmwareError
 from gui import ANALYSIS_TABS, MainWindow
+from PySide6.QtWidgets import QLabel
 
 
 @pytest.fixture
@@ -50,6 +52,19 @@ def _select_existing_bin(window, tmp_path, name="flight.bin"):
     selected.touch()
     window.set_selected_log(selected)
     return selected.resolve()
+
+
+def test_autotune_header_and_help_use_evidence_terms(make_window):
+    window = make_window(lambda _path: "report")
+    header = window.findChild(QLabel, "autotuneHeaderDescription")
+    assert header is not None
+    assert header.text() == (
+        "Reviewing tuning sessions, observed gain changes and parameter-save evidence."
+    )
+    help_root = Path(__file__).resolve().parents[1] / "Docs/gui_help/autotune"
+    guidance = (help_root / "README.md").read_text() + (help_root / "glossary.md").read_text()
+    for phrase in ("Finished", "Save requested", "Correlated PARM", "Persistent storage"):
+        assert phrase in guidance
 
 
 def test_adapter_reuses_existing_autotune_pipeline(monkeypatch, tmp_path):

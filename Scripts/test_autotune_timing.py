@@ -1,5 +1,7 @@
 """Source-order clock integrity contracts scoped to AUTOTUNE."""
 
+import dataclasses
+import json
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,29 @@ from test_autotune import _log, atrp, msg, parm
 
 def analyse(*events):
     return AutotuneDetector().detect(_log(*events))
+
+
+def test_timestamp_boundary_presentation_preserves_structured_evidence():
+    result = analyse(msg(1000, "Started autotune"), msg(900, "Autotuning roll"))
+    before = json.dumps(dataclasses.asdict(result), sort_keys=True, default=str)
+    report = format_autotune_report(result)
+    after = json.dumps(dataclasses.asdict(result), sort_keys=True, default=str)
+    assert before == after
+    assert any(w.code == "LOG_END_UNAVAILABLE" for w in result.warnings)
+    assert "Timestamp discontinuity — exact session end and duration unavailable." in report
+    assert "LOG_END_UNAVAILABLE" not in report
+    assert "Timestamp boundary detail: Session 1:" in report
+    assert report.index("Timestamp discontinuity") < report.index("Evidence warnings:")
+
+
+def test_genuine_log_end_uncertainty_retains_original_warning():
+    result = AutotuneDetector().detect(
+        _log(msg(100, "Started autotune"), end=(None, None))
+    )
+    assert result.sessions[0].termination_reason is AutotuneTerminationReason.LOG_END
+    report = format_autotune_report(result)
+    assert "LOG_END_UNAVAILABLE: Session 1:" in report
+    assert "Timestamp discontinuity — exact session end" not in report
 
 
 def test_valid_and_equal_times_keep_deterministic_ownership():
