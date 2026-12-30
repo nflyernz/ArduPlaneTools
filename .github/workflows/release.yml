@@ -388,6 +388,14 @@ jobs:
           Path(os.environ["NOTES_PATH"]).write_text(rendered, encoding="utf-8")
           PY
 
+      - name: Require external release compliance evidence
+        run: |
+          python Packaging/compliance.py \
+            "$RUNNER_TEMP/release-candidate/COMPLIANCE-MANIFEST.json" \
+            --commit "$SOURCE_COMMIT"
+          echo 'Compliance acquisition and verified-asset upload are not implemented.' >&2
+          exit 1
+
       - name: Create draft prerelease and upload verified assets
         uses: actions/github-script@v9
         env:
