@@ -9,6 +9,10 @@
 - **Action baseline / transition** — Logged AUTOTUNE action state and observed changes.
 - **Runtime gains** — Gain values observed during execution; they need not be persisted parameters.
 - **Completion milestone** — Firmware evidence that an axis reached a tune milestone.
+- **Finished** — A firmware completion milestone for an axis; it does not establish that gains were saved.
+- **Save requested** — Firmware save intent, not confirmation of persistent storage.
+- **Correlated PARM** — Observed parameter-save processing evidence correlated with the tune; persistent storage is not independently verified.
+- **Persistent storage** — Not independently verified by this analysis.
 - **Save requested / restore inferred** — Evidence classifications for exit persistence behavior.
 - **Normal stop not observed** — The session ended without the detector's authoritative normal-stop evidence.
 

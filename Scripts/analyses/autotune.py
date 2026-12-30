@@ -57,6 +57,11 @@ def format_autotune_report(result, log_path=None):
             [
                 "",
                 f"Session {session.number}: {duration} — {session.termination_reason.value}",
+                *(
+                    ["  Timestamp discontinuity — exact session end and duration unavailable."]
+                    if session.termination_reason is AutotuneTerminationReason.TIME_UNCERTAIN
+                    else []
+                ),
                 f"  Started: {session.start.time_us / 1e6:.6f} s; source order {session.start.source_order}",
                 f"  End: {session.end.time_us / 1e6:.6f} s; source order {session.end.source_order}"
                 if session.end
@@ -142,6 +147,11 @@ def format_autotune_report(result, log_path=None):
         lines.append("No authoritative AUTOTUNE sessions found.")
     if result.warnings:
         lines.extend(["", "Evidence warnings:"])
+        uncertain_sessions = {
+            session.number
+            for session in result.sessions
+            if session.termination_reason is AutotuneTerminationReason.TIME_UNCERTAIN
+        }
         for warning in result.warnings:
             context = (
                 f"Session {warning.session_number}: " if warning.session_number else ""
@@ -151,7 +161,15 @@ def format_autotune_report(result, log_path=None):
                 if warning.position
                 else ""
             )
-            lines.append(f"  {warning.code}: {context}{warning.detail}{at}")
+            if (
+                warning.code == "LOG_END_UNAVAILABLE"
+                and warning.session_number in uncertain_sessions
+            ):
+                lines.append(
+                    f"  Timestamp boundary detail: {context}Exact decoded end evidence unavailable{at}"
+                )
+            else:
+                lines.append(f"  {warning.code}: {context}{warning.detail}{at}")
     return "\n".join(lines)
 
 
